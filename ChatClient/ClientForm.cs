@@ -229,23 +229,25 @@ public sealed class ClientForm : Form
         var host = _ipBox.Text.Trim();
         var userName = _userBox.Text.Trim();
 
-        if (host.Length == 0)
+        if (!ChatValidation.IsValidHost(host))
         {
             SetStatus("Sunucu IP adresi boş olamaz.", Color.FromArgb(205, 76, 76));
             _ipBox.Focus();
             return;
         }
 
-        if (!int.TryParse(_portBox.Text.Trim(), out var port) || port is < 1 or > 65535)
+        if (!ChatValidation.TryParsePort(_portBox.Text, out var port))
         {
             SetStatus("Geçerli bir port girin (1-65535).", Color.FromArgb(205, 76, 76));
             _portBox.Focus();
             return;
         }
 
-        if (userName.Length == 0)
+        if (!ChatValidation.IsValidUserName(userName))
         {
-            SetStatus("Kullanıcı adı boş olamaz.", Color.FromArgb(205, 76, 76));
+            SetStatus(
+                $"Kullanıcı adı 1-{ChatValidation.MaxUserNameLength} karakter olmalıdır.",
+                Color.FromArgb(205, 76, 76));
             _userBox.Focus();
             return;
         }
@@ -268,38 +270,25 @@ public sealed class ClientForm : Form
             AppendSystem($"Bağlandı: {host}:{port}");
             SetStatus($"Bağlı - {host}:{port}", Color.FromArgb(36, 145, 80));
         }
-        catch (SocketException ex)
+        catch (Exception ex) when (ex is SocketException or TimeoutException or IOException or ArgumentException)
         {
             await session.DisposeAsync();
-            SetConnected(false);
-            SetStatus("Sunucuya bağlanılamadı.", Color.FromArgb(205, 76, 76));
-            AppendSystem("Bağlantı kurulamadı. Sunucunun çalıştığını ve adresi kontrol edin.");
+            var message = ChatErrorText.ForConnection(ex);
+            ResetAfterFailure(message);
             MessageBox.Show(
                 this,
-                "Sunucuya bağlanılamadı. Sunucu çalışıyor mu ve IP/port doğru mu?\n\n" + ex.Message,
+                message + "\n\n" + ex.Message,
                 "Bağlantı hatası",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error);
         }
-        catch (TimeoutException)
-        {
-            await session.DisposeAsync();
-            SetConnected(false);
-            SetStatus("Bağlantı zaman aşımına uğradı.", Color.FromArgb(205, 76, 76));
-            AppendSystem("Bağlantı zaman aşımına uğradı.");
-        }
-        catch (ArgumentException ex)
-        {
-            await session.DisposeAsync();
-            SetConnected(false);
-            SetStatus(ex.Message, Color.FromArgb(205, 76, 76));
-        }
-        catch (IOException ex)
-        {
-            await session.DisposeAsync();
-            SetConnected(false);
-            SetStatus("Bağlantı hatası: " + ex.Message, Color.FromArgb(205, 76, 76));
-        }
+    }
+
+    private void ResetAfterFailure(string message)
+    {
+        SetConnected(false);
+        SetStatus(message, Color.FromArgb(205, 76, 76));
+        AppendSystem(message);
     }
 
     private async void DisconnectButton_Click(object? sender, EventArgs e)
@@ -355,9 +344,11 @@ public sealed class ClientForm : Form
         }
 
         var text = _messageBox.Text.Trim();
-        if (text.Length == 0)
+        if (!ChatValidation.IsValidMessage(text))
         {
-            SetStatus("Boş mesaj gönderilmez.", Color.FromArgb(190, 140, 40));
+            SetStatus(
+                $"Mesaj boş olamaz ve {ChatValidation.MaxMessageLength} karakteri aşamaz.",
+                Color.FromArgb(190, 140, 40));
             _messageBox.Focus();
             return;
         }

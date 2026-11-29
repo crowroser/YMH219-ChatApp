@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net.Sockets;
+using Chat.Protocol;
 
 namespace ChatServer;
 
@@ -217,7 +218,7 @@ public sealed class ServerForm : Form
             return;
         }
 
-        if (!int.TryParse(_portBox.Text.Trim(), out var port) || port is < 1 or > 65535)
+        if (!ChatValidation.TryParsePort(_portBox.Text, out var port))
         {
             SetStatus("Geçerli bir port girin (1-65535).", Color.FromArgb(205, 76, 76));
             MessageBox.Show(
@@ -235,21 +236,23 @@ public sealed class ServerForm : Form
             _server.Start(port);
             SetRunning(true);
         }
-        catch (SocketException ex)
+        catch (Exception ex) when (ex is SocketException or InvalidOperationException or ArgumentOutOfRangeException)
         {
-            SetStatus("Port kullanılamıyor.", Color.FromArgb(205, 76, 76));
+            var message = ChatErrorText.ForServerStart(ex);
+            ResetAfterFailure(message);
             MessageBox.Show(
                 this,
-                "Sunucu başlatılamadı. Port başka bir uygulama tarafından kullanılıyor olabilir.\n\n" + ex.Message,
+                message + "\n\n" + ex.Message,
                 "Sunucu hatası",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error);
         }
-        catch (Exception ex) when (ex is InvalidOperationException or ArgumentOutOfRangeException)
-        {
-            SetStatus("Sunucu başlatılamadı.", Color.FromArgb(205, 76, 76));
-            MessageBox.Show(this, ex.Message, "Sunucu hatası", MessageBoxButtons.OK, MessageBoxIcon.Error);
-        }
+    }
+
+    private void ResetAfterFailure(string message)
+    {
+        SetRunning(false);
+        SetStatus(message, Color.FromArgb(205, 76, 76));
     }
 
     private async void StopButton_Click(object? sender, EventArgs e)
@@ -278,9 +281,11 @@ public sealed class ServerForm : Form
     private async void BroadcastButton_Click(object? sender, EventArgs e)
     {
         var text = _broadcastBox.Text.Trim();
-        if (text.Length == 0)
+        if (!ChatValidation.IsValidMessage(text))
         {
-            SetStatus("Duyuru metni boş olamaz.", Color.FromArgb(190, 140, 40));
+            SetStatus(
+                $"Duyuru metni boş olamaz ve {ChatValidation.MaxMessageLength} karakteri aşamaz.",
+                Color.FromArgb(190, 140, 40));
             _broadcastBox.Focus();
             return;
         }

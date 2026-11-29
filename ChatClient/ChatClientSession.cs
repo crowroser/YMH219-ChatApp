@@ -35,9 +35,9 @@ public sealed class ChatClientSession : IAsyncDisposable
             throw new InvalidOperationException("Zaten bağlısınız.");
         }
 
-        if (string.IsNullOrWhiteSpace(host))
+        if (!ChatValidation.IsValidHost(host))
         {
-            throw new ArgumentException("Sunucu adresi boş olamaz.", nameof(host));
+            throw new ArgumentException("Sunucu adresi boş olamaz veya çok uzun.", nameof(host));
         }
 
         if (port is < 1 or > 65535)
@@ -45,9 +45,11 @@ public sealed class ChatClientSession : IAsyncDisposable
             throw new ArgumentOutOfRangeException(nameof(port), "Port 1 ile 65535 arasında olmalıdır.");
         }
 
-        if (string.IsNullOrWhiteSpace(userName))
+        if (!ChatValidation.IsValidUserName(userName))
         {
-            throw new ArgumentException("Kullanıcı adı boş olamaz.", nameof(userName));
+            throw new ArgumentException(
+                $"Kullanıcı adı 1-{ChatValidation.MaxUserNameLength} karakter olmalıdır.",
+                nameof(userName));
         }
 
         UserName = userName.Trim();
@@ -86,9 +88,11 @@ public sealed class ChatClientSession : IAsyncDisposable
             throw new InvalidOperationException("Bağlı değil.");
         }
 
-        if (string.IsNullOrWhiteSpace(text))
+        if (!ChatValidation.IsValidMessage(text))
         {
-            throw new ArgumentException("Boş mesaj gönderilemez.", nameof(text));
+            throw new ArgumentException(
+                $"Mesaj boş olamaz ve {ChatValidation.MaxMessageLength} karakteri aşamaz.",
+                nameof(text));
         }
 
         await SendAsync(ChatMessage.Chat(UserName, text.Trim())).ConfigureAwait(false);
