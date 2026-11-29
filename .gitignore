@@ -1,0 +1,27 @@
+## Visual Studio / .NET
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.rsuser
+TestResults/
+BenchmarkDotNet.Artifacts/
+artifacts/
+*.binlog
+
+## Rider / VS Code
+.idea/
+.vscode/
+
+## Windows
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+## Build outputs
+publish/
+*.pdb
+*.cache
